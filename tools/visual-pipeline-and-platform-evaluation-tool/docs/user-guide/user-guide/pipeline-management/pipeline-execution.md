@@ -42,48 +42,22 @@ performance without needing to create separate pipelines for each configuration.
 
 ## Media Decode Pipeline
 
-The **Media Decode** pipeline decodes video without inference, scaling, recording,
-or rendering: `filesrc ! decodebin3 ! queue ! gvafpscounter starting-frame=2000 !
-fakesink sync=false async=false`. Each stream runs as a separate DLSPS 2.0 instance.
-**Keep pipeline output** is off by default for such pipelines, because encoding
-the output would limit the measured decode throughput.
-
-The decoder depends on the variant's CPU pinning:
-
-- **With CPU pinning**, ViPPET keeps `decodebin3` and sets
-  `caps="video/x-raw(memory:VAMemory)"`, so decoding runs on the GPU media engine
-  (VDBox) and the DLSPS instance runs on the pinned cores. VDBox requires an Intel
-  GPU with VA decode support and access to its render node in the DLSPS container.
-  If DLSPS reports no GPU, ViPPET logs a warning and uses the default decoder,
-  keeping the CPU pinning. Image sets and raw or Bayer camera inputs always use
-  the default decoder.
-- **Without CPU pinning**, `decodebin3` is replaced with a decoder that matches the
-  input codec, as in other pipelines.
-
-This applies to any pipeline whose only `gva*` elements are `gvafpscounter`,
-`gvametaconvert`, or `gvametapublish`. LP E-core-only pinning is allowed for such
-pipelines.
+The **Media Decode** pipeline measures video decode without inference, scaling,
+recording, or rendering. It provides two explicit variants: **GPU** uses
+`vah264dec` and VDBox, and is listed first so performance tests select it by
+default; **CPU** uses software `avdec_h264` and pins streams to the E and LPE
+cores. On MTL-07, those are logical CPUs 12-21. Each stream runs as a separate
+DLSPS 2.0 instance. **Keep pipeline output** is off by default because encoding
+the output would limit measured decode throughput.
 
 ### Hybrid CPU and VDBox Decode
 
-The predefined **Decode** variant is read-only and unpinned, so it decodes on CPU.
-To run CPU and VDBox decode streams side by side:
-
-1. Open **Media Decode** and turn on **Enable advanced mode** in the pipeline options.
-1. Click the CPU core pinning icon, select the cores for the VDBox streams, and
-   click **Apply**.
-1. In the actions menu, select **Save as new variant** and name it, for example,
-   `VDBox`. The pinning is saved with the new variant.
-1. On the Performance page, select **Media Decode** with the **Decode** variant and
-   set its number of streams.
-1. Click **+ Add Pipeline**, select **Media Decode** with the `VDBox` variant, and set
-   its number of streams.
-1. Click **Run performance test**.
-
-Each stream of both variants runs as a separate DLSPS 2.0 instance. The results
-report FPS for every stream, so CPU and VDBox decode throughput can be compared
-in a single run. See [Performance Testing](../benchmarking/performance-testing.md)
-for the remaining test options.
+To compare both decoders in one density test, select **Media Decode / GPU** and
+set the VDBox stream count, then add **Media Decode / CPU** and set the CPU stream
+count. On MTL-07, earlier results reached 66 VDBox streams plus 101 CPU streams
+(167 total). Click **Run performance test**; results report FPS for every stream.
+See [Performance Testing](../benchmarking/performance-testing.md) for the other
+test options.
 
 ### CPU Pinning in the Pipeline Definition
 
